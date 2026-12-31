@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iOS 27 Status Bar Wi-Fi (Medium: outer arc dimmed) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="17dp"
+    android:height="12.5dp"
+    android:viewportWidth="17"
+    android:viewportHeight="12.5">
+    <path
+        android:pathData="M1.65,4.25 A9.7,9.7 0 0,1 15.35,4.25"
+        android:strokeColor="#52FFFFFF"
+        android:strokeWidth="2.05"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M4.45,7.15 A5.8,5.8 0 0,1 12.55,7.15"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.05"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M8.5,8.7 A1.55,1.55 0 1,1 8.499,8.7 Z" />
+</vector>

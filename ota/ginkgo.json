@@ -1,0 +1,13 @@
+{
+  "response": [
+    {
+      "datetime": 1798692000,
+      "filename": "Glass27-1.0-20261231-UNOFFICIAL-ginkgo.zip",
+      "id": "REPLACE_WITH_SHA256_AFTER_FIRST_BUILD",
+      "romtype": "UNOFFICIAL",
+      "size": 1331691520,
+      "url": "https://github.com/arifianilhamnrr/ginkgo-ios27-rom/releases/download/v1.0/Glass27-1.0-20261231-UNOFFICIAL-ginkgo.zip",
+      "version": "24.0"
+    }
+  ]
+}

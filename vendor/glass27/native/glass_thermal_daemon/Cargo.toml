@@ -1,0 +1,11 @@
+[package]
+name = "glass_thermal_daemon"
+version = "0.1.0"
+edition = "2021"
+description = "Ultra-lightweight Rust thermal & Adreno 610 Liquid Glass blur governor for Redmi Note 8 (ginkgo)"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true

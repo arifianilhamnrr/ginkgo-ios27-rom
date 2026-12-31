@@ -1,0 +1,6 @@
+# Init service for Glass27 Rust Thermal & Liquid Glass Governor on Redmi Note 8 (ginkgo)
+service glass_thermal_daemon /product/bin/glass_thermal_daemon
+    class late_start
+    user system
+    group system readproc
+    writepid /dev/cpuset/system-background/tasks

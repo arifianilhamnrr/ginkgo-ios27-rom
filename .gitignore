@@ -1,0 +1,9 @@
+# Rust build artifacts
+**/target/
+
+# Gradle & Android Studio
+.gradle/
+**/build/
+local.properties
+*.iml
+.idea/

@@ -1,0 +1,25 @@
+# ==============================================================================
+# Liquid Glass Engine & Snapdragon 665 (ginkgo) Tuning Properties
+# ==============================================================================
+
+# Enable SurfaceFlinger window blur capability at the compositor level.
+# Users can toggle Real-Time Gaussian Blur ON/OFF anytime in Settings -> Liquid Glass.
+ro.surface_flinger.supports_background_blur=1
+ro.sf.blurs_are_expensive=0
+persist.sys.sf.disable_blurs=0
+
+# Default Liquid Glass Engine state on first boot (balanced for Adreno 610)
+persist.glass27.blur_enabled=1
+persist.glass27.transparency_pct=68
+persist.glass27.blur_radius_dp=16
+persist.glass27.specular_rim_pct=84
+
+# Smooth UI rendering & memory tuning for Redmi Note 8 (4GB/6GB RAM, SD665)
+debug.hwui.renderer=skiagl
+ro.launcher.blur.appLaunch=0
+ro.lmk.psi_partial_stall_ms=70
+ro.lmk.psi_complete_stall_ms=700
+ro.lmk.swap_free_low_percentage=20
+
+# Enforce clean iOS 27 gesture navigation by default
+ro.boot.vendor.overlay.theme=com.glass27.overlay.statusbar.ios27;com.glass27.overlay.framework.liquidglass

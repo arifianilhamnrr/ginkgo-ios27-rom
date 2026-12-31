@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Enable compositor blur support; user toggles real-time blur in Settings -> Liquid Glass -->
+    <bool name="config_enableWallpaperBlur">true</bool>
+    <dimen name="config_dialogCornerRadius">26dp</dimen>
+    <dimen name="config_buttonCornerRadius">20dp</dimen>
+    <dimen name="config_progressBarCornerRadius">999dp</dimen>
+</resources>

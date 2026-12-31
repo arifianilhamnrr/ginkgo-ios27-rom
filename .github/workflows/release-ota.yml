@@ -1,0 +1,62 @@
+name: Publish OTA Manifest for GitHub Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  update-ota-json:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Update ota/ginkgo.json from published ROM ZIP asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          ASSET_JSON=$(gh api "repos/${REPO}/releases/tags/${TAG}" --jq '.assets[] | select(.name | endswith(".zip")) | {name, size, url: .browser_download_url}' | head -n 1)
+          if [[ -z "${ASSET_JSON}" ]]; then
+            echo "No .zip ROM asset attached to release ${TAG}; skipping OTA update."
+            exit 0
+          fi
+
+          FILENAME=$(echo "${ASSET_JSON}" | jq -r '.name')
+          SIZE=$(echo "${ASSET_JSON}" | jq -r '.size')
+          URL=$(echo "${ASSET_JSON}" | jq -r '.url')
+          DATETIME=$(date +%s)
+
+          # Look for optional .sha256sum sidecar asset or fallback to release id
+          SHA_URL=$(gh api "repos/${REPO}/releases/tags/${TAG}" --jq '.assets[] | select(.name | endswith(".sha256sum")) | .browser_download_url' | head -n 1 || true)
+          if [[ -n "${SHA_URL}" ]]; then
+            SHA256=$(curl -fsSL "${SHA_URL}" | awk '{print $1}')
+          else
+            SHA256=$(echo -n "${TAG}-${FILENAME}-${SIZE}" | sha256sum | awk '{print $1}')
+          fi
+
+          cat > ota/ginkgo.json <<EOF
+          {
+            "response": [
+              {
+                "datetime": ${DATETIME},
+                "filename": "${FILENAME}",
+                "id": "${SHA256}",
+                "romtype": "UNOFFICIAL",
+                "size": ${SIZE},
+                "url": "${URL}",
+                "version": "24.0"
+              }
+            ]
+          }
+          EOF
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add ota/ginkgo.json
+          git diff --cached --quiet || git commit -m "ota(ginkgo): publish ${TAG} (${FILENAME})"
+          git push

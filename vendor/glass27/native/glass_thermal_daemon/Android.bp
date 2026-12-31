@@ -1,0 +1,9 @@
+rust_binary {
+    name: "glass_thermal_daemon",
+    srcs: ["src/main.rs"],
+    product_specific: true,
+    edition: "2021",
+    strip: {
+        all: true,
+    },
+}

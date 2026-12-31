@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <!-- Verified LineageOS 24.0 (Android 17) Device, Common, Kernel, & Hardware Trees for Redmi Note 8 (ginkgo) -->
+  <project name="LineageOS/android_device_xiaomi_ginkgo"
+           path="device/xiaomi/ginkgo"
+           remote="github"
+           revision="lineage-24.0" />
+
+  <project name="LineageOS/android_device_xiaomi_sm6125-common"
+           path="device/xiaomi/sm6125-common"
+           remote="github"
+           revision="lineage-24.0" />
+
+  <project name="LineageOS/android_kernel_xiaomi_sm6125"
+           path="kernel/xiaomi/sm6125"
+           remote="github"
+           revision="lineage-24.0" />
+
+  <project name="LineageOS/android_hardware_xiaomi"
+           path="hardware/xiaomi"
+           remote="github"
+           revision="lineage-24.0" />
+
+  <!-- Verified Proprietary Vendor Blobs (TheMuppets, lineage-24.0) -->
+  <project name="TheMuppets/proprietary_vendor_xiaomi_ginkgo"
+           path="vendor/xiaomi/ginkgo"
+           remote="github"
+           revision="lineage-24.0" />
+
+  <project name="TheMuppets/proprietary_vendor_xiaomi_sm6125-common"
+           path="vendor/xiaomi/sm6125-common"
+           remote="github"
+           revision="lineage-24.0" />
+</manifest>
