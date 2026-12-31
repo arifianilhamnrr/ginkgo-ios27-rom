@@ -1,11 +1,11 @@
 {
   "response": [
     {
-      "datetime": 1798703443,
+      "datetime": 1798706253,
       "filename": "Glass27-iOS27Suite-v1.0-20261231-ginkgo.zip",
-      "id": "2355c7a4a394df4dd7fdb34443c13d6bd83c0a5a117a60ab983273ab83fb8818",
+      "id": "48bd163f2410594db76f255bf23c5c224245f4bc6defe657b2fcfab73fe80d44",
       "romtype": "UNOFFICIAL",
-      "size": 66854156,
+      "size": 66854035,
       "url": "https://github.com/arifianilhamnrr/ginkgo-ios27-rom/releases/download/v1.0/Glass27-iOS27Suite-v1.0-20261231-ginkgo.zip",
       "version": "24.0"
     }
