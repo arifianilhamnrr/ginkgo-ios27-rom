@@ -85,22 +85,28 @@ jobs:
           TAG="${{ steps.rom.outputs.tag }}"
           FULL_ZIP="${{ steps.rom.outputs.full_zip }}"
           ADDON_ZIP="${{ steps.addon.outputs.addon_zip }}"
+          FULL_NAME="$(basename "${FULL_ZIP}")"
+          ADDON_NAME="$(basename "${ADDON_ZIP}")"
+          cat > /tmp/release_notes.md <<EOF
+          ## Glass27 ${TAG} — 1-File Full ROM untuk Redmi Note 8 (\`ginkgo\`)
+
+          ### File Utama (Langsung Clean Flash Sekali Jalan!)
+          - **\`${FULL_NAME}\` (~1,3 GB)** — 1 file Full ROM utuh berbasis **LineageOS 24.0 (Android 17)** + seluruh 9 aplikasi bawaan iOS 27 + 2 Static RRO Overlays (Status Bar Wi-Fi & Sinyal iOS 27) + properti Liquid Glass + endpoint **OTA GitHub Releases** otomatis.
+
+          ### Cara Flash di Redmi Note 8 (\`ginkgo\`)
+          1. Reboot ke Recovery (**TWRP / OrangeFox / Lineage Recovery**).
+          2. Jika baru pindah dari MIUI/HyperOS, lakukan *Format Data / Factory Reset*.
+          3. Flash \`${FULL_NAME}\` (di Lineage Recovery, pilih **Yes / Install anyway** jika muncul peringatan unofficial signature).
+          4. Reboot ke sistem — langsung masuk Android 17 + Glass27 **tanpa Magisk / KernelSU / LSPosed**.
+
+          ### Bonus Aset
+          - \`${ADDON_NAME}\` — Paket add-on ringan (64 MB) jika LineageOS 24.0 sudah terpasang.
+          - 2 Static RRO Overlay APKs + 9 Standalone APKs.
+          EOF
+          sed -i 's/^          //' /tmp/release_notes.md
           gh release create "${TAG}" \
             --title "Glass27 ${TAG} — Full ROM Android 17 (LineageOS 24.0 • ginkgo)" \
-            --notes "## Glass27 ${TAG} — 1-File Full ROM untuk Redmi Note 8 (\`ginkgo\`)
-
-### File Utama (Langsung Clean Flash Sekali Jalan!)
-- **\`$(basename "${FULL_ZIP}")\` (~1,3 GB)** — 1 file Full ROM utuh berbasis **LineageOS 24.0 (Android 17)** + seluruh 9 aplikasi bawaan iOS 27 + 2 Static RRO Overlays (Status Bar Wi-Fi & Sinyal iOS 27) + properti Liquid Glass + endpoint **OTA GitHub Releases** otomatis.
-
-### Cara Flash di Redmi Note 8 (\`ginkgo\`)
-1. Reboot ke Recovery (**TWRP / OrangeFox / Lineage Recovery**).
-2. Jika baru pindah dari MIUI/HyperOS, lakukan *Format Data / Factory Reset*.
-3. Flash \`$(basename "${FULL_ZIP}")\` (di Lineage Recovery, pilih **Yes / Install anyway** jika muncul peringatan unofficial signature).
-4. Reboot ke sistem — langsung masuk Android 17 + Glass27 **tanpa Magisk / KernelSU / LSPosed**.
-
-### Bonus Aset
-- \`$(basename "${ADDON_ZIP}")\` — Paket add-on ringan (64 MB) jika LineageOS 24.0 sudah terpasang.
-- 2 Static RRO Overlay APKs + 9 Standalone APKs." \
+            --notes-file /tmp/release_notes.md \
             "${FULL_ZIP}" \
             "${FULL_ZIP}.sha256sum" \
             "${ADDON_ZIP}" \
