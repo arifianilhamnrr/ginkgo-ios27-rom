@@ -2,17 +2,23 @@
 set -euo pipefail
 
 # ==============================================================================
-# Verified 1-File Full ROM Repack Script — Glass27 (LineageOS 24.0 / Android 17)
+# Boot-Safe 1-File Full ROM Repack Script — Glass27 (LineageOS 24.0 / Android 17)
 # Target: Xiaomi Redmi Note 8 (ginkgo / willow) — Non-A/B ext4
 #
-# Injects compiled iOS 27 APKs, Static RRO Overlays, Liquid Glass props, and
-# GitHub Releases OTA URI into the official LineageOS 24.0 ginkgo ZIP without
-# corrupting system.new.dat.br / vendor.new.dat.br / boot.img / vbmeta.img.
+# Boot-safety guarantees (v1.2+):
+# - Installs all 9 APKs into /product/app (NEVER /product/priv-app -> zero
+#   privapp-permissions PackageManagerService crashes on Android 17).
+# - Restores root:root (0:0), 0755/0644, and SELinux u:object_r:system_file:s0
+#   on every installed directory and file.
+# - Appends to /product/etc/build.prop in-place WITHOUT sed -i so inode &
+#   SELinux context (needed for ro.bpf.kver_override=5.10.239 on Kernel 4.14)
+#   are never corrupted.
+# - Never touches stock TrebuchetQuickStep, SystemUI, or framework-res.
 # ==============================================================================
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-VERSION="${1:-1.1}"
+VERSION="${1:-1.2}"
 GITHUB_OWNER="${2:-arifianilhamnrr}"
 GITHUB_REPO="${3:-ginkgo-ios27-rom}"
 
@@ -31,7 +37,7 @@ fi
 echo "    Official base: ${LOS_URL}"
 
 rm -rf "${WORK_DIR}"
-mkdir -p "${WORK_DIR}/base" "${WORK_DIR}/overlay_stage"
+mkdir -p "${WORK_DIR}/base"
 
 BASE_ZIP="${WORK_DIR}/lineage-24.0-ginkgo-base.zip"
 echo "==> [2/6] Downloading official LineageOS 24.0 ginkgo base ROM..."
@@ -41,12 +47,12 @@ echo "==> [3/6] Unpacking base ZIP structure..."
 unzip -q "${BASE_ZIP}" -d "${WORK_DIR}/base"
 rm -f "${BASE_ZIP}"
 
-echo "==> [4/6] Staging Glass27 iOS 27 APKs, RRO Overlays & Recovery Installer..."
+echo "==> [4/6] Staging Boot-Safe Glass27 iOS 27 APKs & Non-Static RRO Overlay..."
 G27="${WORK_DIR}/base/glass27"
 mkdir -p \
   "${G27}/product/overlay" \
-  "${G27}/product/priv-app/GlassLauncher" \
-  "${G27}/product/priv-app/GlassSettings" \
+  "${G27}/product/app/GlassLauncher" \
+  "${G27}/product/app/GlassSettings" \
   "${G27}/product/app/GlassRecorder" \
   "${G27}/product/app/GlassPhotos" \
   "${G27}/product/app/GlassCalendar" \
@@ -57,11 +63,10 @@ mkdir -p \
   "${G27}/config"
 
 cp "${DIST_DIR}/overlays/StatusBarIOS27Overlay.apk" "${G27}/product/overlay/"
-cp "${DIST_DIR}/overlays/FrameworkLiquidGlassOverlay.apk" "${G27}/product/overlay/"
 
 declare -A APP_DEST=(
-  ["launcher"]="product/priv-app/GlassLauncher/GlassLauncher.apk"
-  ["settings-app"]="product/priv-app/GlassSettings/GlassSettings.apk"
+  ["launcher"]="product/app/GlassLauncher/GlassLauncher.apk"
+  ["settings-app"]="product/app/GlassSettings/GlassSettings.apk"
   ["voice-recorder"]="product/app/GlassRecorder/GlassRecorder.apk"
   ["photos"]="product/app/GlassPhotos/GlassPhotos.apk"
   ["calendar"]="product/app/GlassCalendar/GlassCalendar.apk"
@@ -89,10 +94,9 @@ ro.glass27.version=${VERSION}
 lineage.updater.uri=https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/main/ota/{device}.json
 EOF
 
-# Write recovery-side installer matching LineageOS 24.0 ginkgo backuptool.sh mount flow
+# Boot-safe recovery installer: restores owner, mode, AND SELinux u:object_r:system_file:s0
 cat > "${WORK_DIR}/base/install/bin/install_glass27.sh" <<'EOF'
 #!/sbin/sh
-# Installs Glass27 iOS 27 APKs, RRO Overlays & Props onto freshly flashed ginkgo ext4 system
 SYSDEV="$(readlink -nf "$1")"
 SYSFS="${2:-ext4}"
 
@@ -122,36 +126,36 @@ if [ ! -d "$P" ]; then
   exit 2
 fi
 
-# 1. Static RRO Overlays (Status Bar iOS 27 Wi-Fi/Signal + Framework Blur)
+set_sys_ctx() {
+  chown -R 0:0 "$1" 2>/dev/null || true
+  chcon -R u:object_r:system_file:s0 "$1" 2>/dev/null || true
+}
+
+# 1. Non-static Status Bar RRO Overlay (boot-safe)
 mkdir -p "$P/overlay"
-cp -f /tmp/glass27/product/overlay/*.apk "$P/overlay/"
-chmod 0644 "$P/overlay/"*.apk
+cp -f /tmp/glass27/product/overlay/StatusBarIOS27Overlay.apk "$P/overlay/StatusBarIOS27Overlay.apk"
+chmod 0644 "$P/overlay/StatusBarIOS27Overlay.apk"
+set_sys_ctx "$P/overlay/StatusBarIOS27Overlay.apk"
 
-# 2. Privileged Apps (GlassLauncher + GlassSettings)
-for app in GlassLauncher GlassSettings; do
-  mkdir -p "$P/priv-app/$app"
-  cp -f "/tmp/glass27/product/priv-app/$app/$app.apk" "$P/priv-app/$app/"
-  chmod 0755 "$P/priv-app/$app"
-  chmod 0644 "$P/priv-app/$app/$app.apk"
-done
-
-# 3. Built-in iOS 27 System Apps
-for app in GlassRecorder GlassPhotos GlassCalendar GlassFiles GlassNotes GlassMessages GlassPhone; do
+# 2. All 9 iOS 27 System Apps installed into /product/app (NO priv-app permission enforcement crashes!)
+for app in GlassLauncher GlassSettings GlassRecorder GlassPhotos GlassCalendar GlassFiles GlassNotes GlassMessages GlassPhone; do
   mkdir -p "$P/app/$app"
-  cp -f "/tmp/glass27/product/app/$app/$app.apk" "$P/app/$app/"
+  cp -f "/tmp/glass27/product/app/$app/$app.apk" "$P/app/$app/$app.apk"
   chmod 0755 "$P/app/$app"
   chmod 0644 "$P/app/$app/$app.apk"
+  set_sys_ctx "$P/app/$app"
 done
 
-# Remove duplicate stock Recorder/Glimpse/Etar cleanly (keep Trebuchet as safe fallback)
-rm -rf "$P/app/Recorder" "$P/app/Glimpse" "$P/app/Etar" 2>/dev/null || true
-
-# 4. Apply Liquid Glass props & point LineageOS Updater to GitHub Releases OTA
+# 3. Append boot-safe props in-place WITHOUT sed -i (preserves build.prop inode & SELinux label!)
 PROP_FILE="$P/etc/build.prop"
 if [ -f "$PROP_FILE" ]; then
-  sed -i '/^lineage\.updater\.uri=/d' "$PROP_FILE" 2>/dev/null || true
-  echo "" >> "$PROP_FILE"
-  cat /tmp/glass27/config/liquid_glass.prop >> "$PROP_FILE"
+  if ! grep -q "ro.glass27.version" "$PROP_FILE"; then
+    echo "" >> "$PROP_FILE"
+    cat /tmp/glass27/config/liquid_glass.prop >> "$PROP_FILE"
+  fi
+  chmod 0644 "$PROP_FILE"
+  chown 0:0 "$PROP_FILE" 2>/dev/null || true
+  chcon u:object_r:system_file:s0 "$PROP_FILE" 2>/dev/null || true
 fi
 
 sync
@@ -170,7 +174,7 @@ txt = open(path, "r", encoding="utf-8").read()
 anchor = 'run_program("/tmp/install/bin/backuptool.sh", "restore", "/dev/block/by-name/system", "ext4");'
 inject = anchor + '\n' + \
     'ui_print("==========================================");\n' + \
-    'ui_print("  Installing Glass27 iOS 27 Liquid Glass  ");\n' + \
+    'ui_print("  Installing Glass27 iOS 27 (Boot-Safe)   ");\n' + \
     'ui_print("==========================================");\n' + \
     'package_extract_dir("glass27", "/tmp/glass27");\n' + \
     'run_program("/tmp/install/bin/install_glass27.sh", "/dev/block/by-name/system", "ext4") ||\n' + \
@@ -180,15 +184,14 @@ open(path, "w", encoding="utf-8").write(txt.replace(anchor, inject, 1))
 print("Patched updater-script cleanly.")
 PY
 
-# Remove stale official LineageOS whole-file signature artifacts (repacked ZIP is unofficial)
 rm -rf "${WORK_DIR}/base/META-INF/CERT.RSA" "${WORK_DIR}/base/META-INF/CERT.SF" "${WORK_DIR}/base/META-INF/MANIFEST.MF"
 
-echo "==> [6/6] Repacking 1-File Full ROM ZIP (fast store mode for pre-compressed .br/.apk)..."
+echo "==> [6/6] Repacking Boot-Safe 1-File Full ROM ZIP..."
 rm -f "${OUT_ZIP}" "${OUT_ZIP}.sha256sum"
 (cd "${WORK_DIR}/base" && zip -r -0 "${OUT_ZIP}" . >/dev/null)
 sha256sum "${OUT_ZIP}" > "${OUT_ZIP}.sha256sum"
 rm -rf "${WORK_DIR}"
 
-echo "OK: Full 1-File ROM ready -> ${OUT_ZIP}"
+echo "OK: Boot-safe Full 1-File ROM ready -> ${OUT_ZIP}"
 ls -lh "${OUT_ZIP}"
 cat "${OUT_ZIP}.sha256sum"

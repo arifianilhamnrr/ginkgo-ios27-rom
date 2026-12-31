@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Packages all 9 compiled iOS 27 APKs + 2 compiled Static RRO Overlays + Liquid Glass props
-# into a Recovery Flashable ZIP for LineageOS 24.0 on Redmi Note 8 (ginkgo) — NO Magisk / NO LSPosed!
+# Boot-Safe Recovery Flashable Add-on ZIP for LineageOS 24.0 on Redmi Note 8 (ginkgo)
+# Installs all 9 apps to /product/app + non-static StatusBarIOS27Overlay + SELinux contexts
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
-VERSION="${1:-1.0}"
+VERSION="${1:-1.2}"
 DATE_STAMP="$(date +%Y%m%d)"
 DIST_DIR="${ROOT}/dist"
 STAGE="${DIST_DIR}/flashable_stage"
@@ -17,8 +17,8 @@ rm -rf "${STAGE}"
 mkdir -p \
   "${STAGE}/META-INF/com/google/android" \
   "${STAGE}/product/overlay" \
-  "${STAGE}/product/priv-app/GlassLauncher" \
-  "${STAGE}/product/priv-app/GlassSettings" \
+  "${STAGE}/product/app/GlassLauncher" \
+  "${STAGE}/product/app/GlassSettings" \
   "${STAGE}/product/app/GlassRecorder" \
   "${STAGE}/product/app/GlassPhotos" \
   "${STAGE}/product/app/GlassCalendar" \
@@ -28,14 +28,11 @@ mkdir -p \
   "${STAGE}/product/app/GlassPhone" \
   "${STAGE}/config"
 
-# Copy compiled RRO overlays
 cp "${DIST_DIR}/overlays/StatusBarIOS27Overlay.apk" "${STAGE}/product/overlay/"
-cp "${DIST_DIR}/overlays/FrameworkLiquidGlassOverlay.apk" "${STAGE}/product/overlay/"
 
-# Copy compiled APKs
 declare -A APP_MAP=(
-  ["launcher"]="product/priv-app/GlassLauncher/GlassLauncher.apk"
-  ["settings-app"]="product/priv-app/GlassSettings/GlassSettings.apk"
+  ["launcher"]="product/app/GlassLauncher/GlassLauncher.apk"
+  ["settings-app"]="product/app/GlassSettings/GlassSettings.apk"
   ["voice-recorder"]="product/app/GlassRecorder/GlassRecorder.apk"
   ["photos"]="product/app/GlassPhotos/GlassPhotos.apk"
   ["calendar"]="product/app/GlassCalendar/GlassCalendar.apk"
@@ -58,11 +55,8 @@ for mod in "${!APP_MAP[@]}"; do
 done
 
 cp "${ROOT}/vendor/glass27/config/liquid_glass.prop" "${STAGE}/config/liquid_glass.prop"
-
-# Create dummy updater-script (standard for shell update-binary recovery installers)
 echo "# Dummy file; update-binary is a shell script." > "${STAGE}/META-INF/com/google/android/updater-script"
 
-# Create Recovery Flashable update-binary (TWRP / OrangeFox / Lineage Recovery)
 cat > "${STAGE}/META-INF/com/google/android/update-binary" <<'EOF'
 #!/sbin/sh
 OUTFD=/proc/self/fd/$2
@@ -74,8 +68,13 @@ ui_print() {
   echo "ui_print" > "$OUTFD"
 }
 
+set_sys_ctx() {
+  chown -R 0:0 "$1" 2>/dev/null || true
+  chcon -R u:object_r:system_file:s0 "$1" 2>/dev/null || true
+}
+
 ui_print "=========================================="
-ui_print "  Glass27 iOS 27 Liquid Glass Suite v1.0  "
+ui_print "  Glass27 iOS 27 Suite (Boot-Safe v1.2)   "
 ui_print "  Target: Redmi Note 8 (ginkgo) / LOS 24  "
 ui_print "=========================================="
 
@@ -83,12 +82,11 @@ rm -rf "$TMPDIR"
 mkdir -p "$TMPDIR"
 unzip -o "$ZIPFILE" -d "$TMPDIR" >/dev/null 2>&1
 
-# Mount /product (or /system_root/system/product on SAR devices)
-mount /product 2>/dev/null || true
-mount -o rw,remount /product 2>/dev/null || true
+mount /system_root 2>/dev/null || mount /mnt/system 2>/dev/null || mount /system 2>/dev/null || true
+mount -o rw,remount /system_root 2>/dev/null || mount -o rw,remount /mnt/system 2>/dev/null || mount -o rw,remount /system 2>/dev/null || true
 
 PRODUCT_DIR=""
-for cand in /product /system_root/system/product /mnt/system/system/product /system/product; do
+for cand in /mnt/system/system/product /system_root/system/product /product /system/product; do
   if [ -d "$cand/app" ] || [ -d "$cand/overlay" ]; then
     PRODUCT_DIR="$cand"
     break
@@ -96,41 +94,38 @@ for cand in /product /system_root/system/product /mnt/system/system/product /sys
 done
 
 if [ -z "$PRODUCT_DIR" ]; then
-  ui_print "! Gagal mount partisi /product. Pastikan LineageOS 24 sudah terpasang."
+  ui_print "! Gagal mount partisi /system/product. Pastikan LineageOS 24 sudah terpasang."
   exit 1
 fi
 
-ui_print "- Memasang Static RRO Overlays (Status Bar iOS 27 & Blur)..."
+ui_print "- Memasang StatusBarIOS27Overlay (non-static)..."
 mkdir -p "$PRODUCT_DIR/overlay"
-cp -f "$TMPDIR/product/overlay/"*.apk "$PRODUCT_DIR/overlay/"
-chmod 0644 "$PRODUCT_DIR/overlay/"*.apk
+cp -f "$TMPDIR/product/overlay/StatusBarIOS27Overlay.apk" "$PRODUCT_DIR/overlay/"
+chmod 0644 "$PRODUCT_DIR/overlay/StatusBarIOS27Overlay.apk"
+set_sys_ctx "$PRODUCT_DIR/overlay/StatusBarIOS27Overlay.apk"
 
-ui_print "- Memasang 9 Aplikasi Bawaan iOS 27..."
-for dir in GlassLauncher GlassSettings; do
-  mkdir -p "$PRODUCT_DIR/priv-app/$dir"
-  cp -f "$TMPDIR/product/priv-app/$dir/"*.apk "$PRODUCT_DIR/priv-app/$dir/"
-  chmod 0755 "$PRODUCT_DIR/priv-app/$dir"
-  chmod 0644 "$PRODUCT_DIR/priv-app/$dir/"*.apk
-done
-
-for dir in GlassRecorder GlassPhotos GlassCalendar GlassFiles GlassNotes GlassMessages GlassPhone; do
+ui_print "- Memasang 9 Aplikasi iOS 27 ke /product/app..."
+for dir in GlassLauncher GlassSettings GlassRecorder GlassPhotos GlassCalendar GlassFiles GlassNotes GlassMessages GlassPhone; do
   mkdir -p "$PRODUCT_DIR/app/$dir"
-  cp -f "$TMPDIR/product/app/$dir/"*.apk "$PRODUCT_DIR/app/$dir/"
+  cp -f "$TMPDIR/product/app/$dir/$dir.apk" "$PRODUCT_DIR/app/$dir/"
   chmod 0755 "$PRODUCT_DIR/app/$dir"
-  chmod 0644 "$PRODUCT_DIR/app/$dir/"*.apk
+  chmod 0644 "$PRODUCT_DIR/app/$dir/$dir.apk"
+  set_sys_ctx "$PRODUCT_DIR/app/$dir"
 done
 
-if [ -f "$PRODUCT_DIR/etc/build.prop" ]; then
-  ui_print "- Menerapkan properti Liquid Glass & Snapdragon 665..."
-  if ! grep -q "persist.glass27.blur_enabled" "$PRODUCT_DIR/etc/build.prop"; then
-    echo "" >> "$PRODUCT_DIR/etc/build.prop"
-    cat "$TMPDIR/config/liquid_glass.prop" >> "$PRODUCT_DIR/etc/build.prop"
+PROP_FILE="$PRODUCT_DIR/etc/build.prop"
+if [ -f "$PROP_FILE" ]; then
+  if ! grep -q "persist.glass27.blur_enabled" "$PROP_FILE"; then
+    echo "" >> "$PROP_FILE"
+    cat "$TMPDIR/config/liquid_glass.prop" >> "$PROP_FILE"
   fi
+  chmod 0644 "$PROP_FILE"
+  set_sys_ctx "$PROP_FILE"
 fi
 
 rm -rf "$TMPDIR"
 sync
-ui_print "✓ Selesai! Reboot ke sistem — tanpa Magisk / LSPosed."
+ui_print "✓ Selesai! Reboot ke sistem — boot-safe & tanpa Magisk/LSPosed."
 exit 0
 EOF
 chmod +x "${STAGE}/META-INF/com/google/android/update-binary"
@@ -140,6 +135,4 @@ rm -f "${ZIP_OUT}" "${ZIP_OUT}.sha256sum"
 sha256sum "${ZIP_OUT}" > "${ZIP_OUT}.sha256sum"
 rm -rf "${STAGE}"
 
-echo "OK: Packaged flashable ZIP -> ${ZIP_OUT}"
-ls -lh "${ZIP_OUT}"
-cat "${ZIP_OUT}.sha256sum"
+echo "OK: Boot-safe addon ZIP -> ${ZIP_OUT}"
