@@ -1,12 +1,12 @@
 {
   "response": [
     {
-      "datetime": 1798707741,
-      "filename": "Glass27-FULL-ROM-v1.1-20261231-ginkgo.zip",
-      "id": "452794a5df4f22bb62fc2d36129eda5ac70324bb6b3b14736355433a60477867",
+      "datetime": 1798723077,
+      "filename": "Glass27-FULL-ROM-v1.2-20261231-ginkgo.zip",
+      "id": "36e2e9e0e0bd3b0b0de87222cdbf3b925aac76943e29f90c72d2cb0a9dc60f2d",
       "romtype": "UNOFFICIAL",
-      "size": 1590574814,
-      "url": "https://github.com/arifianilhamnrr/ginkgo-ios27-rom/releases/download/v1.1/Glass27-FULL-ROM-v1.1-20261231-ginkgo.zip",
+      "size": 1590565173,
+      "url": "https://github.com/arifianilhamnrr/ginkgo-ios27-rom/releases/download/v1.2/Glass27-FULL-ROM-v1.2-20261231-ginkgo.zip",
       "version": "24.0"
     }
   ]
