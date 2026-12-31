@@ -1,4 +1,4 @@
-name: Build & Publish Glass27 v1.x Release
+name: Build & Publish Glass27 Full ROM Release (ginkgo)
 
 on:
   push:
@@ -7,17 +7,22 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version tag (e.g. v1.0)"
+        description: "Release version tag (e.g. v1.1)"
         required: true
-        default: "v1.0"
+        default: "v1.1"
 
 permissions:
   contents: write
 
 jobs:
-  build-and-release:
+  build-full-rom:
     runs-on: ubuntu-latest
     steps:
+      - name: Free disk space on runner for 1.3 GB ROM repack
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/ndk /opt/ghc /usr/local/share/boost || true
+          df -h
+
       - name: Checkout repository
         uses: actions/checkout@v4
 
@@ -43,52 +48,79 @@ jobs:
       - name: Build & Verify Static RRO Overlay APKs
         run: |
           sed -i "s|/opt/android-sdk|${ANDROID_HOME}|g" scripts/build_rro_overlays.sh
-          chmod +x scripts/build_rro_overlays.sh scripts/package_flashable_zip.sh ota/update_ota_json.sh
+          chmod +x scripts/build_rro_overlays.sh scripts/package_flashable_zip.sh scripts/repack_full_rom_ginkgo.sh ota/update_ota_json.sh
           ./scripts/build_rro_overlays.sh
 
-      - name: Run Android Unit Tests & Build All 9 APKs
+      - name: Run Android Unit Tests & Build All 9 iOS 27 APKs
         working-directory: apps
         run: |
           echo "sdk.dir=${ANDROID_HOME}" > local.properties
           gradle testDebugUnitTest assembleDebug --no-daemon
 
-      - name: Package Recovery Flashable ZIP (ginkgo)
-        id: pkg
+      - name: Rebuild 1-File Full ROM ZIP (LineageOS 24.0 Android 17 + Glass27)
+        id: rom
         run: |
           TAG="${{ github.event.inputs.version || github.ref_name }}"
           VER="${TAG#v}"
-          ./scripts/package_flashable_zip.sh "${VER}"
-          ZIP_FILE="$(ls -t dist/Glass27-iOS27Suite-*.zip | head -n 1)"
+          OWNER="${GITHUB_REPOSITORY%/*}"
+          REPO="${GITHUB_REPOSITORY#*/}"
+          ./scripts/repack_full_rom_ginkgo.sh "${VER}" "${OWNER}" "${REPO}"
+          FULL_ZIP="$(ls -t dist/Glass27-FULL-ROM-*.zip | head -n 1)"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "zip=${ZIP_FILE}" >> "$GITHUB_OUTPUT"
+          echo "full_zip=${FULL_ZIP}" >> "$GITHUB_OUTPUT"
 
-      - name: Publish GitHub Release with Flashable ZIP & APKs
+      - name: Package Lightweight Add-on ZIP as Bonus
+        id: addon
+        run: |
+          TAG="${{ steps.rom.outputs.tag }}"
+          VER="${TAG#v}"
+          ./scripts/package_flashable_zip.sh "${VER}"
+          ADDON_ZIP="$(ls -t dist/Glass27-iOS27Suite-*.zip | head -n 1)"
+          echo "addon_zip=${ADDON_ZIP}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release with Full ROM ZIP & APKs
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="${{ steps.pkg.outputs.tag }}"
-          ZIP_FILE="${{ steps.pkg.outputs.zip }}"
+          TAG="${{ steps.rom.outputs.tag }}"
+          FULL_ZIP="${{ steps.rom.outputs.full_zip }}"
+          ADDON_ZIP="${{ steps.addon.outputs.addon_zip }}"
           gh release create "${TAG}" \
-            --title "Glass27 ${TAG} — iOS 27 Liquid Glass Suite (Redmi Note 8 / ginkgo)" \
-            --notes "Recovery Flashable ZIP (tanpa Magisk/LSPosed) untuk LineageOS 24.0 (Android 17) di Redmi Note 8 (\`ginkgo\`), berisi 9 aplikasi bawaan iOS 27 + 2 Static RRO Overlays (Status Bar Wi-Fi & Sinyal iOS 27 + Framework Blur)." \
-            "${ZIP_FILE}" \
-            "${ZIP_FILE}.sha256sum" \
+            --title "Glass27 ${TAG} — Full ROM Android 17 (LineageOS 24.0 • ginkgo)" \
+            --notes "## Glass27 ${TAG} — 1-File Full ROM untuk Redmi Note 8 (\`ginkgo\`)
+
+### File Utama (Langsung Clean Flash Sekali Jalan!)
+- **\`$(basename "${FULL_ZIP}")\` (~1,3 GB)** — 1 file Full ROM utuh berbasis **LineageOS 24.0 (Android 17)** + seluruh 9 aplikasi bawaan iOS 27 + 2 Static RRO Overlays (Status Bar Wi-Fi & Sinyal iOS 27) + properti Liquid Glass + endpoint **OTA GitHub Releases** otomatis.
+
+### Cara Flash di Redmi Note 8 (\`ginkgo\`)
+1. Reboot ke Recovery (**TWRP / OrangeFox / Lineage Recovery**).
+2. Jika baru pindah dari MIUI/HyperOS, lakukan *Format Data / Factory Reset*.
+3. Flash \`$(basename "${FULL_ZIP}")\` (di Lineage Recovery, pilih **Yes / Install anyway** jika muncul peringatan unofficial signature).
+4. Reboot ke sistem — langsung masuk Android 17 + Glass27 **tanpa Magisk / KernelSU / LSPosed**.
+
+### Bonus Aset
+- \`$(basename "${ADDON_ZIP}")\` — Paket add-on ringan (64 MB) jika LineageOS 24.0 sudah terpasang.
+- 2 Static RRO Overlay APKs + 9 Standalone APKs." \
+            "${FULL_ZIP}" \
+            "${FULL_ZIP}.sha256sum" \
+            "${ADDON_ZIP}" \
+            "${ADDON_ZIP}.sha256sum" \
             dist/overlays/StatusBarIOS27Overlay.apk \
             dist/overlays/FrameworkLiquidGlassOverlay.apk \
             dist/apks/*.apk
 
-      - name: Update ota/ginkgo.json on main
+      - name: Update ota/ginkgo.json on main to point to Full ROM ZIP
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="${{ steps.pkg.outputs.tag }}"
-          ZIP_FILE="${{ steps.pkg.outputs.zip }}"
+          TAG="${{ steps.rom.outputs.tag }}"
+          FULL_ZIP="${{ steps.rom.outputs.full_zip }}"
           OWNER="${GITHUB_REPOSITORY%/*}"
           REPO="${GITHUB_REPOSITORY#*/}"
           git fetch origin main
           git checkout main
-          ./ota/update_ota_json.sh "${ZIP_FILE}" "${TAG}" "${OWNER}" "${REPO}"
+          ./ota/update_ota_json.sh "${FULL_ZIP}" "${TAG}" "${OWNER}" "${REPO}"
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add ota/ginkgo.json
-          git diff --cached --quiet || (git commit -m "ota(ginkgo): publish ${TAG}" && git push origin main)
+          git diff --cached --quiet || (git commit -m "ota(ginkgo): publish full ROM ${TAG}" && git push origin main)
