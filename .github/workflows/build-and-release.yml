@@ -1,0 +1,94 @@
+name: Build & Publish Glass27 v1.x Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version tag (e.g. v1.0)"
+        required: true
+        default: "v1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Android SDK (API 35 & Build Tools 35.0.0)
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-35 build-tools;35.0.0"
+
+      - name: Setup Gradle 8.8
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.8"
+
+      - name: Run Rust Thermal Daemon Tests
+        run: cargo test --manifest-path vendor/glass27/native/glass_thermal_daemon/Cargo.toml
+
+      - name: Build & Verify Static RRO Overlay APKs
+        run: |
+          sed -i "s|/opt/android-sdk|${ANDROID_HOME}|g" scripts/build_rro_overlays.sh
+          chmod +x scripts/build_rro_overlays.sh scripts/package_flashable_zip.sh ota/update_ota_json.sh
+          ./scripts/build_rro_overlays.sh
+
+      - name: Run Android Unit Tests & Build All 9 APKs
+        working-directory: apps
+        run: |
+          echo "sdk.dir=${ANDROID_HOME}" > local.properties
+          gradle testDebugUnitTest assembleDebug --no-daemon
+
+      - name: Package Recovery Flashable ZIP (ginkgo)
+        id: pkg
+        run: |
+          TAG="${{ github.event.inputs.version || github.ref_name }}"
+          VER="${TAG#v}"
+          ./scripts/package_flashable_zip.sh "${VER}"
+          ZIP_FILE="$(ls -t dist/Glass27-iOS27Suite-*.zip | head -n 1)"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "zip=${ZIP_FILE}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub Release with Flashable ZIP & APKs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.pkg.outputs.tag }}"
+          ZIP_FILE="${{ steps.pkg.outputs.zip }}"
+          gh release create "${TAG}" \
+            --title "Glass27 ${TAG} — iOS 27 Liquid Glass Suite (Redmi Note 8 / ginkgo)" \
+            --notes "Recovery Flashable ZIP (tanpa Magisk/LSPosed) untuk LineageOS 24.0 (Android 17) di Redmi Note 8 (\`ginkgo\`), berisi 9 aplikasi bawaan iOS 27 + 2 Static RRO Overlays (Status Bar Wi-Fi & Sinyal iOS 27 + Framework Blur)." \
+            "${ZIP_FILE}" \
+            "${ZIP_FILE}.sha256sum" \
+            dist/overlays/StatusBarIOS27Overlay.apk \
+            dist/overlays/FrameworkLiquidGlassOverlay.apk \
+            dist/apks/*.apk
+
+      - name: Update ota/ginkgo.json on main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.pkg.outputs.tag }}"
+          ZIP_FILE="${{ steps.pkg.outputs.zip }}"
+          OWNER="${GITHUB_REPOSITORY%/*}"
+          REPO="${GITHUB_REPOSITORY#*/}"
+          git fetch origin main
+          git checkout main
+          ./ota/update_ota_json.sh "${ZIP_FILE}" "${TAG}" "${OWNER}" "${REPO}"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add ota/ginkgo.json
+          git diff --cached --quiet || (git commit -m "ota(ginkgo): publish ${TAG}" && git push origin main)
