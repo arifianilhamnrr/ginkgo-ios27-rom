@@ -15,4 +15,15 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Glass27Apps"
-include(":liquid-glass-ui", ":launcher", ":voice-recorder")
+include(
+    ":liquid-glass-ui",
+    ":launcher",
+    ":voice-recorder",
+    ":settings-app",
+    ":photos",
+    ":calendar",
+    ":files",
+    ":notes",
+    ":messages",
+    ":phone"
+)

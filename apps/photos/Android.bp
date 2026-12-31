@@ -1,0 +1,10 @@
+android_app {
+    name: "GlassPhotos",
+    product_specific: true,
+    overrides: [
+        "Glimpse",
+    ],
+    srcs: ["src/main/java/**/*.kt"],
+    manifest: "src/main/AndroidManifest.xml",
+    sdk_version: "current",
+}

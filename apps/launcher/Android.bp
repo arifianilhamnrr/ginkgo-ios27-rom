@@ -2,6 +2,7 @@ android_app {
     name: "GlassLauncher",
     product_specific: true,
     privileged: true,
+    certificate: "platform",
     overrides: [
         "Launcher3",
         "Launcher3QuickStep",
@@ -10,5 +11,4 @@ android_app {
     srcs: ["src/main/java/**/*.kt"],
     manifest: "src/main/AndroidManifest.xml",
     sdk_version: "current",
-    certificate: "platform",
 }

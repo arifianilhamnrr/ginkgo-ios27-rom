@@ -13,10 +13,17 @@ PRODUCT_PACKAGES += \
     StatusBarIOS27Overlay \
     FrameworkLiquidGlassOverlay
 
-# Built-in iOS 27 System Apps (tanpa App Drawer + Perekam Suara bawaan)
+# Built-in iOS 27 System Apps (tanpa App Drawer + seluruh app basic bawaan)
 PRODUCT_PACKAGES += \
     GlassLauncher \
-    GlassRecorder
+    GlassRecorder \
+    GlassSettings \
+    GlassPhotos \
+    GlassCalendar \
+    GlassFiles \
+    GlassNotes \
+    GlassMessages \
+    GlassPhone
 
 # Native Rust Thermal & GPU Blur Governor untuk Snapdragon 665 (Adreno 610)
 PRODUCT_PACKAGES += \

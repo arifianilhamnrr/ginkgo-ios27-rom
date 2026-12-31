@@ -32,8 +32,10 @@ echo "==> [5/6] Injecting vendor/glass27 overlays, apps, SystemUI controller & R
 rm -rf "${ROM_DIR}/vendor/glass27"
 cp -a "${PROJECT_ROOT}/vendor/glass27" "${ROM_DIR}/vendor/glass27"
 mkdir -p "${ROM_DIR}/vendor/glass27/apps"
-cp -a "${PROJECT_ROOT}/apps/launcher" "${ROM_DIR}/vendor/glass27/apps/GlassLauncher"
-cp -a "${PROJECT_ROOT}/apps/voice-recorder" "${ROM_DIR}/vendor/glass27/apps/GlassRecorder"
+for app_dir in launcher voice-recorder settings-app photos calendar files notes messages phone; do
+  cp -a "${PROJECT_ROOT}/apps/${app_dir}" "${ROM_DIR}/vendor/glass27/apps/${app_dir}"
+done
+cp -a "${PROJECT_ROOT}/apps/liquid-glass-ui" "${ROM_DIR}/vendor/glass27/apps/liquid-glass-ui"
 
 # Hook vendor/glass27/config/common.mk into ginkgo product makefile if not already included
 GINKGO_MK="${ROM_DIR}/device/xiaomi/ginkgo/lineage_ginkgo.mk"

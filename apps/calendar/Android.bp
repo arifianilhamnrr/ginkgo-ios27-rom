@@ -1,0 +1,10 @@
+android_app {
+    name: "GlassCalendar",
+    product_specific: true,
+    overrides: [
+        "Etar",
+    ],
+    srcs: ["src/main/java/**/*.kt"],
+    manifest: "src/main/AndroidManifest.xml",
+    sdk_version: "current",
+}

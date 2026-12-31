@@ -1,0 +1,7 @@
+android_app {
+    name: "GlassNotes",
+    product_specific: true,
+    srcs: ["src/main/java/**/*.kt"],
+    manifest: "src/main/AndroidManifest.xml",
+    sdk_version: "current",
+}
